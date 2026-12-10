@@ -1,7 +1,7 @@
 // End-to-end: boots the server on a spare port against the real box and plays through the API.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -12,15 +12,15 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const PORT = 5099;
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), 'breach-test-'));
-copyFileSync(join(ROOT, 'data/seed'), join(data, 'seed')); // same seed the box was started with
-const seed = readFileSync(join(data, 'seed'), 'utf8').trim();
+const seedPath = join(ROOT, 'data/seed'); // share the real seed so the box is left alone
+const seed = readFileSync(seedPath, 'utf8').trim();
 let srv;
 
 const post = (p, b) => fetch(base + p, { method: 'POST', body: JSON.stringify(b) });
 const getState = async () => (await fetch(base + '/api/state')).json();
 
 before(async () => {
-  srv = spawn('node', ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT, BREACH_DATA: data }, stdio: 'ignore' });
+  srv = spawn('node', ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT, BREACH_DATA: data, BREACH_SEED: seedPath }, stdio: 'ignore' });
   for (let i = 0; i < 240; i++) {
     try { if ((await getState()).box.status === 'ready') return; } catch {}
     await new Promise((r) => setTimeout(r, 500));

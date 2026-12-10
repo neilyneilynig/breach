@@ -16,7 +16,7 @@ const DATA = process.env.BREACH_DATA || join(ROOT, 'data');
 const MAX_SHELLS = 12;
 
 mkdirSync(DATA, { recursive: true });
-const seedFile = join(DATA, 'seed');
+const seedFile = process.env.BREACH_SEED || join(DATA, 'seed');
 if (!existsSync(seedFile)) {
   writeFileSync(seedFile, randomBytes(24).toString('hex') + '\n');
   chmodSync(seedFile, 0o600);
