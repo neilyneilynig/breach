@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Box } from './lib/box.mjs';
 import { HINT_COST, LAST, LEVELS, TIERS, levelValue } from './lib/levels.mjs';
+import { CATS, CTF } from './lib/ctf.mjs';
 import { password } from './lib/password.mjs';
-import { Progress } from './lib/progress.mjs';
+import { flag } from './lib/flag.mjs';
+import { Progress, pointsFor } from './lib/progress.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5010);
@@ -39,23 +41,35 @@ const VENDOR = {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
 
-// Hints are only sent once revealed; everything else about a level is public.
+// Hints are only sent once revealed; everything else is public. The flag/password never is.
 const publicLevel = (l) => {
-  const used = progress.hintsUsed(l.n);
-  const solved = !!progress.d.solved[l.n];
+  const used = progress.hintsUsed('rings', l.n);
+  const solved = progress.isSolved('rings', l.n);
   return {
     n: l.n, name: l.name, story: l.story, goal: l.goal, cmds: l.cmds, value: levelValue(l.n),
-    hintCount: l.hints.length,
-    hints: l.hints.slice(0, solved ? l.hints.length : used),
+    hintCount: l.hints.length, hints: l.hints.slice(0, solved ? l.hints.length : used),
+  };
+};
+const publicChallenge = (c) => {
+  const used = progress.hintsUsed('ctf', c.id);
+  const solved = progress.isSolved('ctf', c.id);
+  return {
+    id: c.id, cat: c.cat, title: c.title, value: c.value, story: c.story, prompt: c.prompt, cmds: c.cmds,
+    hintCount: c.hints.length, hints: c.hints.slice(0, solved ? c.hints.length : used),
   };
 };
 
-const state = () => ({
-  levels: LEVELS.filter((l) => l.n <= progress.d.unlocked).map(publicLevel),
-  total: LEVELS.length, tiers: TIERS, hintCost: HINT_COST,
-  names: LEVELS.map((l) => l.name),
-  progress: progress.view(), box: box.view(),
-});
+const state = () => {
+  const u = progress.ringsUnlocked();
+  return {
+    box: box.view(), score: progress.score, streak: progress.streak, hintCost: HINT_COST,
+    rings: {
+      total: LEVELS.length, tiers: TIERS, names: LEVELS.map((l) => l.name),
+      levels: LEVELS.filter((l) => l.n <= u).map(publicLevel), ...progress.wingView('rings'),
+    },
+    ctf: { cats: CATS, challenges: CTF.map(publicChallenge), ...progress.wingView('ctf') },
+  };
+};
 
 const json = (res, code, body) => {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -79,32 +93,54 @@ const trusted = (req) => {
 };
 
 const validLevel = (n) => Number.isInteger(n) && n >= 0 && n <= LAST;
+const challenge = (id) => CTF.find((c) => c.id === id);
 
 async function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/state') return json(res, 200, state());
   if (req.method !== 'POST') return json(res, 405, { error: 'method' });
   const b = await body(req);
   const n = b.level;
+  const u = progress.ringsUnlocked();
 
+  // ---- rings wing
   if (path === '/api/submit') {
-    if (!validLevel(n) || n >= LAST || n > progress.d.unlocked) return json(res, 400, { error: 'level locked' });
-    const guess = String(b.password ?? '').trim();
-    if (guess !== password(seed, n + 1)) return json(res, 403, { ok: false });
-    const r = progress.solve(n);
+    if (!validLevel(n) || n >= LAST || n > u) return json(res, 400, { error: 'level locked' });
+    if (String(b.password ?? '').trim() !== password(seed, n + 1)) return json(res, 403, { ok: false });
+    const r = progress.record('rings', n, pointsFor(levelValue(n), progress.hintsUsed('rings', n)));
     return json(res, 200, { ok: true, ...r, state: state() });
   }
   if (path === '/api/hint') {
-    if (!validLevel(n) || n > progress.d.unlocked) return json(res, 400, { error: 'level locked' });
-    const t = b.tier;
+    if (!validLevel(n) || n > u) return json(res, 400, { error: 'level locked' });
     const hints = LEVELS[n].hints;
-    if (!Number.isInteger(t) || t < 0 || t >= hints.length) return json(res, 400, { error: 'no such hint' });
-    if (!progress.d.solved[n] && !progress.useHint(n, t)) return json(res, 400, { error: 'reveal earlier hints first' });
-    return json(res, 200, { hint: hints[t], state: state() });
+    if (!Number.isInteger(b.tier) || b.tier < 0 || b.tier >= hints.length) return json(res, 400, { error: 'no such hint' });
+    if (!progress.isSolved('rings', n) && !progress.useHint('rings', n, b.tier)) return json(res, 400, { error: 'reveal earlier hints first' });
+    return json(res, 200, { hint: hints[b.tier], state: state() });
   }
   if (path === '/api/start') {
-    if (validLevel(n)) progress.start(n);
+    if (validLevel(n) && n <= u) progress.start('rings', n);
     return json(res, 200, { ok: true });
   }
+
+  // ---- ctf wing
+  if (path === '/api/ctf/submit') {
+    const c = challenge(b.id);
+    if (!c) return json(res, 400, { error: 'no such challenge' });
+    if (String(b.flag ?? '').trim() !== flag(seed, c.id)) return json(res, 403, { ok: false });
+    const r = progress.record('ctf', c.id, pointsFor(c.value, progress.hintsUsed('ctf', c.id)));
+    return json(res, 200, { ok: true, ...r, state: state() });
+  }
+  if (path === '/api/ctf/hint') {
+    const c = challenge(b.id);
+    if (!c) return json(res, 400, { error: 'no such challenge' });
+    if (!Number.isInteger(b.tier) || b.tier < 0 || b.tier >= c.hints.length) return json(res, 400, { error: 'no such hint' });
+    if (!progress.isSolved('ctf', c.id) && !progress.useHint('ctf', c.id, b.tier)) return json(res, 400, { error: 'reveal earlier hints first' });
+    return json(res, 200, { hint: c.hints[b.tier], state: state() });
+  }
+  if (path === '/api/ctf/start') {
+    if (challenge(b.id)) progress.start('ctf', b.id);
+    return json(res, 200, { ok: true });
+  }
+
   if (path === '/api/reset-progress') { progress.reset(); return json(res, 200, state()); }
   if (path === '/api/box/reset') { box.reset(); return json(res, 200, { ok: true }); }
   return json(res, 404, { error: 'not found' });
@@ -137,16 +173,23 @@ server.on('upgrade', (req, sock, head) => {
 });
 
 async function openTerm(ws, q) {
-  const level = Number(q.get('level'));
   const cols = Math.max(20, Math.min(500, Number(q.get('cols')) || 100));
   const rows = Math.max(5, Math.min(200, Number(q.get('rows')) || 30));
   const bail = (msg) => { ws.send(JSON.stringify({ t: 'x', msg })); ws.close(); };
-  if (!validLevel(level) || level > progress.d.unlocked) return bail('that ring is still locked');
+
+  let user;
+  if (q.get('wing') === 'ctf') {
+    user = 'ctf';
+  } else {
+    const level = Number(q.get('level'));
+    if (!validLevel(level) || level > progress.ringsUnlocked()) return bail('that ring is still locked');
+    user = `lvl${level}`;
+  }
   if (box.status !== 'ready') return bail('NOVA-9 is not online yet');
   if (shells >= MAX_SHELLS) return bail(`too many open terminals (max ${MAX_SHELLS})`);
 
   let sh;
-  try { sh = await box.shell(level, cols, rows); } catch (e) { return bail(`could not open shell: ${e.message}`); }
+  try { sh = await box.shell(user, cols, rows); } catch (e) { return bail(`could not open shell: ${e.message}`); }
   shells++;
   const done = () => { if (sh) { sh.close(); sh = null; shells--; } };
   sh.stream.on('data', (d) => { if (ws.readyState === 1) ws.send(d); });

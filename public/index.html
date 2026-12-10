@@ -10,24 +10,40 @@
 </head>
 <body>
 <header class="bar">
-  <a class="mark" href="#" id="markBtn" title="Station map">BREACH<small>nova-9</small></a>
+  <a class="mark" href="#" id="markBtn" title="BREACH">BREACH<small>nova-9</small></a>
+  <nav class="wings" id="wingTabs" role="tablist" aria-label="Station wings">
+    <button role="tab" data-wing="rings" aria-selected="true"><b>The Rings</b><span id="wProgRings"></span></button>
+    <button role="tab" data-wing="ctf" aria-selected="false"><b>CTF Bay</b><span id="wProgCtf"></span></button>
+  </nav>
   <dl class="stats" aria-live="polite">
     <div><dt>Score</dt><dd id="stScore">0</dd></div>
-    <div><dt>Rings breached</dt><dd id="stRings">0 of 30</dd></div>
+    <div><dt>Solved</dt><dd id="stSolved">0 of 45</dd></div>
     <div><dt>Streak</dt><dd id="stStreak">0 days</dd></div>
   </dl>
-  <nav class="bar-actions">
-    <button id="mapBtn" type="button">Station map <kbd>M</kbd></button>
+  <div class="bar-actions">
+    <button id="mapBtn" type="button" hidden>Station map <kbd>M</kbd></button>
     <button id="setBtn" type="button" aria-haspopup="true" aria-expanded="false">Settings</button>
-  </nav>
+  </div>
 </header>
 
 <main class="ops">
   <aside class="brief">
-    <button class="mini" id="miniWrap" type="button" aria-label="Open the station map">
-      <svg id="miniMap" viewBox="0 0 200 200" aria-hidden="true"></svg>
-    </button>
-    <article id="level" aria-live="polite"></article>
+    <!-- RINGS -->
+    <div id="ringsPane">
+      <button class="mini" id="miniWrap" type="button" aria-label="Open the station map">
+        <svg id="miniMap" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      </button>
+      <article id="level" aria-live="polite"></article>
+    </div>
+    <!-- CTF -->
+    <div id="ctfPane" hidden>
+      <div class="board-head">
+        <h1>CTF Bay</h1>
+        <p class="muted">Salvaged data in six categories. Capture the flag, paste it in, score. One shared terminal runs on the box as <code>ctf</code>.</p>
+      </div>
+      <div id="board"></div>
+      <article id="challenge" aria-live="polite"></article>
+    </div>
   </aside>
 
   <section class="deck" aria-label="Terminals">
@@ -68,18 +84,20 @@
   <label class="toggle"><input type="checkbox" id="optSound"> Sound</label>
   <hr>
   <button type="button" id="resetBox">Rebuild the box</button>
-  <p class="muted small">Regenerates every level's files. Passwords stay the same, and open terminals close.</p>
+  <p class="muted small">Regenerates every level and challenge. Flags and passwords stay the same, and open terminals close.</p>
   <button type="button" id="resetProgress" class="danger">Erase my progress</button>
 </div>
 
 <div class="victory overlay" id="victory" hidden>
   <div class="victory-card">
-    <p class="muted">Ring 30</p>
-    <h2>Core breached</h2>
+    <p class="muted" id="victoryKicker">Ring 30</p>
+    <h2 id="victoryTitle">Core breached</h2>
     <p id="victoryStats"></p>
-    <button type="button" id="victoryClose">Read CORE.txt</button>
+    <button type="button" id="victoryClose">Nice</button>
   </div>
 </div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script type="module" src="/app.js"></script>
 </body>
