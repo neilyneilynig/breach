@@ -84,3 +84,21 @@ test('terminal opens a real shell as the level user, locked levels refused', asy
   });
   assert.equal(refused.t, 'x');
 });
+
+test('foreign pages cannot drive the game (CSWSH / CSRF / DNS rebinding)', async () => {
+  const evil = { origin: 'http://evil.example' };
+  assert.equal((await fetch(base + '/api/submit', { method: 'POST', headers: evil, body: '{}' })).status, 403);
+  const rebound = await new Promise((resolve) => {
+    import('node:http').then(({ request }) => {
+      request({ host: '127.0.0.1', port: PORT, path: '/api/state', headers: { host: `attacker.example:${PORT}` } },
+        (r) => resolve(r.statusCode)).end();
+    });
+  });
+  assert.equal(rebound, 403);
+  const ws = await new Promise((resolve) => {
+    const w = new WebSocket(`ws://127.0.0.1:${PORT}/term?level=0`, { headers: evil });
+    w.on('open', () => resolve('opened'));
+    w.on('error', () => resolve('refused'));
+  });
+  assert.equal(ws, 'refused');
+});

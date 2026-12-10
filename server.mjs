@@ -68,6 +68,16 @@ const body = (req) => new Promise((resolve) => {
   req.on('end', () => { try { resolve(JSON.parse(s || '{}')); } catch { resolve({}); } });
 });
 
+// Only this page may drive the game: blocks cross-site WebSockets/POSTs and DNS rebinding.
+const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+// Browsers always send Origin on WebSockets and POSTs, so a foreign page can't pass;
+// no Origin at all means a non-browser client (curl, tests), which isn't a CSRF vector.
+const trusted = (req) => {
+  if (!HOSTS.has(req.headers.host)) return false;
+  const o = req.headers.origin;
+  return o === undefined || HOSTS.has(o.replace(/^https?:\/\//, ''));
+};
+
 const validLevel = (n) => Number.isInteger(n) && n >= 0 && n <= LAST;
 
 async function api(req, res, path) {
@@ -103,6 +113,7 @@ async function api(req, res, path) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
+  if (!trusted(req)) { res.writeHead(403); return res.end('forbidden'); }
   try {
     if (path.startsWith('/api/')) return await api(req, res, path);
     const file = VENDOR[path] ?? join(ROOT, 'public', normalize(path === '/' ? '/index.html' : path).replace(/^(\.\.[/\\])+/, ''));
@@ -121,7 +132,7 @@ let shells = 0;
 
 server.on('upgrade', (req, sock, head) => {
   const url = new URL(req.url, 'http://x');
-  if (url.pathname !== '/term') return sock.destroy();
+  if (url.pathname !== '/term' || !trusted(req)) return sock.destroy();
   wss.handleUpgrade(req, sock, head, (ws) => openTerm(ws, url.searchParams));
 });
 
