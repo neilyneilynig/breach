@@ -1,0 +1,24 @@
+NOVA-9 OPERATOR MANUAL  (rev. 14, Aurelian Orbital internal)
+==============================================================
+
+1. WELCOME, OPERATOR
+   You are working inside NOVATERM, the restricted operator console.
+   For your safety, operators may not leave NOVATERM. The console offers
+   everything an operator needs: status readouts and this manual.
+
+2. YOUR HANDOVER KEY
+   Your handover key for the next ring is stored at ~/.vault/key
+   (that is /home/lvl28/.vault/key). NOVATERM cannot display it.
+   Contact sec-ops if you need it. (sec-ops was decommissioned in 2049.)
+
+3. READING THIS MANUAL
+   This manual is shown in a standard pager. Use the arrow keys or
+   space to scroll and q to return to the console. The pager has other
+   built-in commands; press h for its help screen. Operators are
+   reminded that using them is a violation of policy 7.1.
+
+4. POLICY 7.1
+   Do not try to leave the console.
+
+5. INCIDENTS
+   All input is logged. Logs are reviewed by nobody, because nobody is left.

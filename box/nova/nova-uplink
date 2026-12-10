@@ -1,0 +1,3 @@
+#!/bin/sh
+# nova-uplink :: holds the uplink session open
+while :; do sleep 3600; done

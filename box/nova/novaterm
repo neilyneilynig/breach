@@ -1,0 +1,21 @@
+#!/bin/bash
+# novaterm :: NOVA-9 restricted operator terminal (login shell for lvl28)
+trap '' INT QUIT TSTP
+export SHELL=/bin/sh
+c=$'\e[38;5;51m'; m=$'\e[38;5;213m'; d=$'\e[38;5;240m'; y=$'\e[38;5;222m'; r=$'\e[0m'
+[ -t 0 ] || { echo "novaterm: interactive terminal required"; exit 1; }
+printf '%s\n' "${m}╔════════════════════════════════════════════╗" \
+  "║  NOVATERM // restricted operator console   ║" \
+  "╚════════════════════════════════════════════╝${r}" \
+  "${d}operators may not leave this terminal. all input is logged.${r}"
+while true; do
+  printf '\n %s[1]%s system status   %s[2]%s operator manual   %s[3]%s log out\n' "$y" "$r" "$y" "$r" "$y" "$r"
+  IFS= read -r -p "${c}novaterm>${r} " choice || exit 0
+  case "$choice" in
+    1) echo; uptime; df -h / | tail -1 ;;
+    2) less /usr/share/nova/manual.txt ;;
+    3|exit|logout|quit) echo "goodbye, operator."; exit 0 ;;
+    "") ;;
+    *) echo "${m}ACCESS VIOLATION${r}: '$choice' is not a permitted operation. incident logged." ;;
+  esac
+done

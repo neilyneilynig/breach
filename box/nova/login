@@ -1,0 +1,8 @@
+#!/bin/bash
+# login <level> <session-id>: login shell as lvl<level>, pid recorded for cleanup
+n=$1; sid=$2
+[[ $n =~ ^[0-9]+$ ]] && (( n <= 30 )) || exit 2
+[[ $sid =~ ^[a-zA-Z0-9]+$ ]] || exit 2
+echo $$ > "/run/nova/sess/$sid"
+cd /
+exec su -l "lvl$n"

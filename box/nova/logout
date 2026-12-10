@@ -1,0 +1,14 @@
+#!/bin/bash
+# logout <session-id>: hang up everything in that terminal session
+sid=$1
+[[ $sid =~ ^[a-zA-Z0-9]+$ ]] || exit 2
+f=/run/nova/sess/$sid
+[ -f "$f" ] || exit 0
+p=$(cat "$f"); rm -f "$f"
+s=$(ps -o sid= -p "$p" 2>/dev/null | tr -d ' ')
+if [ -n "$s" ] && [ "$s" = "$p" ]; then
+  pkill -HUP -s "$s" 2>/dev/null; sleep 0.3; pkill -KILL -s "$s" 2>/dev/null
+else
+  pkill -HUP -P "$p" 2>/dev/null; kill -HUP "$p" 2>/dev/null
+fi
+exit 0
