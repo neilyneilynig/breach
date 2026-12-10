@@ -1,0 +1,20 @@
+{
+  "name": "breach",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BREACH // NOVA-9: a Linux wargame on a real box, in your browser",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "dockerode": "^5.0.1",
+    "ws": "^8.23.2"
+  }
+}

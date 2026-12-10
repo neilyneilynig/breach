@@ -1,0 +1,86 @@
+// End-to-end: boots the server on a spare port against the real box and plays through the API.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import WebSocket from 'ws';
+import { password } from '../lib/password.mjs';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const PORT = 5099;
+const base = `http://127.0.0.1:${PORT}`;
+const data = mkdtempSync(join(tmpdir(), 'breach-test-'));
+copyFileSync(join(ROOT, 'data/seed'), join(data, 'seed')); // same seed the box was started with
+const seed = readFileSync(join(data, 'seed'), 'utf8').trim();
+let srv;
+
+const post = (p, b) => fetch(base + p, { method: 'POST', body: JSON.stringify(b) });
+const getState = async () => (await fetch(base + '/api/state')).json();
+
+before(async () => {
+  srv = spawn('node', ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT, BREACH_DATA: data }, stdio: 'ignore' });
+  for (let i = 0; i < 240; i++) {
+    try { if ((await getState()).box.status === 'ready') return; } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('server/box never became ready');
+});
+after(() => srv?.kill());
+
+test('host password derivation matches the box', () => {
+  for (const n of [0, 1, 17, 30]) {
+    const inBox = execFileSync('docker', ['exec', 'breach-box', 'cat', `/etc/breach_pass/lvl${n}`]).toString().trim();
+    assert.equal(password(seed, n), inBox);
+  }
+});
+
+test('fresh player sees only level 0', async () => {
+  const s = await getState();
+  assert.equal(s.progress.unlocked, 0);
+  assert.deepEqual(s.levels.map((l) => l.n), [0]);
+  assert.equal(s.levels[0].hints.length, 0, 'hints stay hidden until revealed');
+});
+
+test('wrong and locked submissions are rejected', async () => {
+  assert.equal((await post('/api/submit', { level: 0, password: 'nope' })).status, 403);
+  assert.equal((await post('/api/submit', { level: 5, password: password(seed, 6) })).status, 400);
+});
+
+test('hints unlock in order and cost points', async () => {
+  assert.equal((await post('/api/hint', { level: 0, tier: 1 })).status, 400);
+  const r = await (await post('/api/hint', { level: 0, tier: 0 })).json();
+  assert.match(r.hint, /ls/);
+});
+
+test('right password (with stray whitespace) unlocks the next ring', async () => {
+  const r = await (await post('/api/submit', { level: 0, password: `  ${password(seed, 1)}\n` })).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.points, 85); // 100 minus one 15% hint
+  assert.equal(r.state.progress.unlocked, 1);
+  const again = await (await post('/api/submit', { level: 0, password: password(seed, 1) })).json();
+  assert.equal(again.first, false);
+  assert.equal(again.state.progress.score, 85);
+});
+
+test('terminal opens a real shell as the level user, locked levels refused', async () => {
+  const out = await new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/term?level=1&cols=80&rows=24`);
+    let buf = '';
+    ws.on('message', (d, bin) => {
+      buf += d.toString();
+      if (buf.includes('__ME=lvl1')) { ws.close(); resolve(buf); }
+    });
+    ws.on('open', () => setTimeout(() => ws.send(JSON.stringify({ t: 'i', d: 'echo __ME=$(whoami)\r' })), 800));
+    ws.on('error', reject);
+    setTimeout(() => reject(new Error('no shell output: ' + buf)), 10000);
+  });
+  assert.match(out, /__ME=lvl1/);
+
+  const refused = await new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/term?level=9`);
+    ws.on('message', (d) => resolve(JSON.parse(d.toString())));
+  });
+  assert.equal(refused.t, 'x');
+});
