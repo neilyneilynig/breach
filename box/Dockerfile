@@ -15,14 +15,15 @@ RUN grep -rl path-exclude /etc/dpkg/dpkg.cfg.d/ | xargs -r rm -f \
  && apt-get install -y --no-install-recommends \
       openssh-server openssh-client cron netcat-openbsd ncat nmap openssl socat python3 git \
       vim-tiny nano less file bzip2 xz-utils xxd bsdextrautils procps iproute2 psmisc \
-      man-db manpages tmux bc jq tree binutils \
+      man-db manpages tmux bc jq tree binutils gcc libc6-dev curl zip unzip \
  && apt-get install -y --reinstall --no-install-recommends coreutils findutils grep sed tar gzip bash util-linux \
  && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -g 10999 ghost && useradd -r -M -u 10999 -g ghost -d /nonexistent -s /usr/sbin/nologin ghost \
  && for i in $(seq 0 30); do \
       groupadd -g $((11000+i)) lvl$i && useradd -M -u $((11000+i)) -g lvl$i -d /home/lvl$i -s /bin/bash lvl$i; \
-    done
+    done \
+ && groupadd -g 10500 ctf && useradd -M -u 10500 -g ctf -d /home/ctf -s /bin/bash ctf
 
 COPY nova/ /opt/nova/
 COPY --from=build /src/badge /src/callback /src/nova-diag /opt/nova/bin/
