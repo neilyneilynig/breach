@@ -289,5 +289,70 @@ put(f'{HOME}/misc/README-jq.txt',
     'users.json has 500 accounts. Exactly one is an active root with a real token.\n'
     'That token is the flag. jq can find it.\n')
 
+# crypto-affine (200): affine cipher on letters, E(x) = (a*x + b) mod 26
+f = flag('crypto-affine')
+A_COPRIME = [a for a in range(1, 26) if __import__('math').gcd(a, 26) == 1]
+aa = R.choice(A_COPRIME)
+bb = R.randrange(26)
+def affine(c):
+    if 'a' <= c <= 'z':
+        return chr((aa * (ord(c) - 97) + bb) % 26 + 97)
+    if 'A' <= c <= 'Z':
+        return chr((aa * (ord(c) - 65) + bb) % 26 + 65)
+    return c
+put(f'{HOME}/crypto/affine.txt', ''.join(affine(c) for c in f) + '\n')
+put(f'{HOME}/crypto/README-affine.txt',
+    'affine.txt uses an affine cipher on letters: E(x) = (a*x + b) mod 26, a coprime with 26.\n'
+    'Digits, braces and underscores pass through unchanged. There are only 311 (a,b) pairs.\n')
+
+# for-hexrev (100): an xxd hexdump you reverse with xxd -r
+f = flag('for-hexrev')
+src = os.path.join(BUILD, 'plain')
+with open(src, 'w') as fp:
+    fp.write(f'recovered sector\n{f}\n')
+dump = subprocess.run(['xxd', src], capture_output=True, check=True).stdout
+put(f'{HOME}/forensics/dump.hex', dump)
+put(f'{HOME}/forensics/README-hexrev.txt', 'dump.hex is a hex dump. xxd can run in reverse.\n')
+
+# rev-math (300): invertible arithmetic gate, target in a .mathval section
+f = flag('rev-gate').encode()
+A, B = 1337, 7919
+n0 = R.randrange(10 ** 6, 10 ** 9)
+magic = n0 * A + B
+src = f'''#include <stdio.h>
+#include <stdlib.h>
+__attribute__((section(".mathval"))) unsigned long magic = {magic}UL;
+{carr("enc", bytes(b ^ 0x5c for b in f))}
+int main(void) {{
+  char line[64];
+  printf("enter the unlock code: ");
+  if (!fgets(line, sizeof line, stdin)) return 1;
+  long n = strtol(line, 0, 10);
+  if ((unsigned long)((unsigned long)n * {A}UL + {B}UL) == magic) {{
+    for (int i = 0; i < enc_n; i++) putchar(enc[i] ^ 0x5c);
+    putchar('\\n');
+  }} else puts("wrong code.");
+  return 0;
+}}
+'''
+gcc('gate.c', 'rev-gate', src)
+put(f'{HOME}/reversing/README-gate.txt',
+    'rev-gate unlocks when (code * 1337 + 7919) equals a target stored in the ELF section\n'
+    '.mathval (an 8-byte little-endian value). Read it, invert the arithmetic, feed in the code.\n'
+    'Try: objdump -s -j .mathval rev-gate\n')
+
+# misc-bf (300): a brainfuck program that prints the flag
+f = flag('misc-bf')
+prog, cur = [], 0
+for ch in f.encode():
+    d = ch - cur
+    prog.append(('+' if d > 0 else '-') * abs(d))
+    prog.append('.')
+    cur = ch
+put(f'{HOME}/misc/program.bf', ''.join(prog) + '\n')
+put(f'{HOME}/misc/README-bf.txt',
+    'program.bf is Brainfuck. Run it and it prints the flag. It uses one cell: +/- adjust it,\n'
+    '. outputs it. A dozen lines of Python will interpret it.\n')
+
 shutil.rmtree(BUILD, ignore_errors=True)
 print('[ctf] challenges generated', flush=True)

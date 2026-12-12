@@ -80,5 +80,40 @@ check misc-encode "$(as "base64 -d misc/message.txt | base32 -d | tr 'A-Za-z' 'N
 
 check misc-jq "$(as "jq -r '.users[] | select(.role==\"root\" and .active==true and .token!=null) | .token' misc/users.json | grep '^BREACH{'")"
 
+check crypto-affine "$(as "python3 -c \"
+import math
+ct=open('crypto/affine.txt').read().strip()
+inv=lambda a:[x for x in range(26) if a*x%26==1][0]
+for a in [x for x in range(1,26) if math.gcd(x,26)==1]:
+  ai=inv(a)
+  for b in range(26):
+    def d(c):
+      if 'a'<=c<='z': return chr(ai*((ord(c)-97)-b)%26+97)
+      if 'A'<=c<='Z': return chr(ai*((ord(c)-65)-b)%26+65)
+      return c
+    t=''.join(d(c) for c in ct)
+    if t.startswith('BREACH{'): print(t); raise SystemExit\"")"
+
+check for-hexrev "$(as "xxd -r forensics/dump.hex | grep -o 'BREACH{[^}]*}'")"
+
+check rev-gate "$(as "python3 -c \"
+import subprocess,re,struct
+o=subprocess.check_output(['objdump','-s','-j','.mathval','reversing/rev-gate']).decode()
+by=bytearray()
+for line in o.splitlines():
+  m=re.match(r'\s+[0-9a-f]+ ((?:[0-9a-f]{2,8} ?){1,4})',line)
+  if m:
+    for g in m.group(1).split(): by+=bytes.fromhex(g)
+M=int.from_bytes(by[:8],'little'); code=(M-7919)//1337
+print(code)\" | ./reversing/rev-gate | grep -o 'BREACH{[^}]*}'")"
+
+check misc-bf "$(as "python3 -c \"
+c=0;o=''
+for ch in open('misc/program.bf').read():
+  if ch=='+': c=(c+1)%256
+  elif ch=='-': c=(c-1)%256
+  elif ch=='.': o+=chr(c)
+print(o)\" | grep -o 'BREACH{[^}]*}'")"
+
 echo "ctf: passed $pass, failed $fail"
 [ $fail = 0 ]

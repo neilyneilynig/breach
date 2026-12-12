@@ -42,7 +42,7 @@ test('fresh player sees only level 0', async () => {
   assert.equal(s.rings.unlocked, 0);
   assert.deepEqual(s.rings.levels.map((l) => l.n), [0]);
   assert.equal(s.rings.levels[0].hints.length, 0, 'hints stay hidden until revealed');
-  assert.equal(s.ctf.challenges.length, 15);
+  assert.equal(s.ctf.challenges.length, 19);
   assert.equal(s.ctf.challenges[0].hints.length, 0, 'ctf hints hidden until revealed');
 });
 
