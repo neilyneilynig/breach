@@ -17,7 +17,7 @@ orbital station with several **wings** you switch between, sharing one score and
   web/pwn services (`nova/ctf_web.py`), network daemons, C helpers (`src/*.c`)
 - `lib/`: rings catalog (`levels.mjs`), CTF catalog (`ctf.mjs`), password + flag derivation,
   multi-wing progress, Docker lifecycle and TTY exec
-- `public/`: UI — wing switcher, station map, CTF board, xterm.js terminals
+- `public/`: UI — wing switcher, station map, ship schematic (`ship.js`, key `S`), TURO the tutor mascot (`turo.js`, key `T`, toggle in Settings), tutor drawer with coach checklist, cheat sheet and quiz (`tutor.js`, key `L`), CTF board, xterm.js terminals
 
 ## Tests
 - `docker exec -i breach-box bash -s < test/solve.sh` plays every ring with the intended solution and checks isolation

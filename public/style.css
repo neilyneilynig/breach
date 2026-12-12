@@ -62,7 +62,7 @@ strong { color: #fff; font-weight: 700; }
 
 /* ---------- layout */
 .ops { display: grid; grid-template-columns: minmax(340px, 410px) 1fr; min-height: 0; }
-.brief { overflow-y: auto; border-right: 1px solid var(--seam); padding: 18px 24px 40px; background: var(--hull); scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
+.brief { overflow-y: auto; border-right: 1px solid var(--seam); padding: 18px 24px 110px; background: var(--hull); scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
 .deck { display: grid; grid-template-rows: auto 1fr; min-height: 0; min-width: 0; }
 
 /* ---------- station map (shared by mini + big) */
@@ -280,3 +280,98 @@ body.crt .screens::after {
 .toast { padding: 11px 18px; border: 1px solid var(--seam); border-radius: 8px; background: var(--hull); color: var(--frost); font-size: 14px; opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 .toast.in { opacity: 1; transform: none; }
 .toast.good { border-color: var(--sodium); color: var(--phosphor); }
+
+/* ---------- ship schematic */
+.ship-stage { width: min(900px, 94vw); padding: 24px; }
+.ship-stage h2 { font: 700 28px/1.1 var(--ui); margin: 0 0 10px; }
+#shipSvg { width: 100%; margin: 18px 0 6px; overflow: visible; }
+.sh-hull { fill: #101a2e; }
+.sh-outline { fill: none; stroke: #3a4c78; stroke-width: 2; }
+.sh-nozzle { fill: #1c2740; stroke: #3a4c78; }
+.sh-flame { transform-origin: 74px 130px; animation: flicker .18s infinite alternate; }
+.sh-pod, .sh-bay { fill: rgba(28, 39, 64, .5); stroke: #2b3a5e; }
+.sh-fill { fill: rgba(255, 181, 71, .78); stroke: var(--sodium); stroke-width: .8; transition: all .4s; }
+.sh-part { cursor: pointer; }
+.sh-part:hover .sh-pod, .sh-part:hover .sh-bay { stroke: var(--ice); }
+.sh-reactor { fill: var(--void); stroke: #2b3a5e; stroke-width: 2; }
+.sh-reactor-in { fill: #1c2740; }
+.sh-reactor.on { stroke: var(--sodium); }
+.sh-reactor-in.on { fill: var(--sodium); animation: pulse 2s ease-in-out infinite; }
+.sh-lbl { font: 700 10px var(--ui); fill: var(--frost); text-anchor: middle; pointer-events: none; letter-spacing: .05em; }
+.sh-lbl.sm { font-size: 8.5px; letter-spacing: 0; } .sh-lbl.left { text-anchor: start; } .sh-lbl.right { text-anchor: end; }
+.sh-glass { fill: rgba(127, 227, 255, .18); stroke: var(--ice); stroke-width: 1.4; }
+.sh-glass-line { fill: none; stroke: rgba(127, 227, 255, .5); }
+.sh-bulk { stroke: #3a4c78; stroke-width: 1.2; }
+.sh-cap { font: 700 11px var(--ui); fill: var(--slate); text-anchor: middle; letter-spacing: .08em; }
+.sh-ant { stroke: #3a4c78; stroke-width: 2; }
+.sh-ant-dot { fill: var(--alarm); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes flicker { from { transform: scaleX(.8); opacity: .75; } to { transform: scaleX(1.1); opacity: 1; } }
+
+/* ---------- TURO, the tutor mascot */
+.turo { position: fixed; left: 330px; bottom: 14px; z-index: 15; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-end; gap: 8px; pointer-events: none; }
+.turo > * { pointer-events: auto; }
+.turo-btn { width: 64px; height: 76px; padding: 0; background: none; border: 0; animation: bob 3.2s ease-in-out infinite; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6)); }
+.turo-btn svg { width: 100%; height: 100%; overflow: visible; }
+.turo-btn:hover { transform: scale(1.08); }
+.t-head, .t-body, .t-arm { fill: #c9d6ee; stroke: #6a7a9c; stroke-width: 2; }
+.t-arm { fill: #8fa0c4; }
+.t-visor { fill: #0b1220; stroke: var(--ice); stroke-width: 1.5; }
+.t-eyes ellipse { fill: var(--sodium); transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+.t-mouth { fill: none; stroke: var(--sodium); stroke-width: 2; stroke-linecap: round; }
+.t-light { fill: var(--sodium); animation: pulse 2s ease-in-out infinite; }
+.t-ant { stroke: #6a7a9c; stroke-width: 2; } .t-ant-dot { fill: var(--alarm); }
+.turo-btn[data-mood="happy"] .t-eyes ellipse { ry: 3; } .turo-btn[data-mood="happy"] .t-mouth { d: path('M32 48 Q40 56 48 48'); }
+.turo-btn[data-mood="sad"] .t-mouth { d: path('M34 52 Q40 48 46 52'); stroke: var(--alarm); } .turo-btn[data-mood="sad"] .t-eyes ellipse { fill: var(--alarm); }
+.turo-btn[data-mood="think"] .t-eyes ellipse { fill: var(--ice); }
+.turo-bubble { max-width: 300px; margin-bottom: 34px; padding: 10px 14px; background: var(--hull); border: 1px solid var(--sodium); border-radius: 12px 12px 2px 12px; margin-left: 4px; font-size: 14px; line-height: 1.45; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+.turo-bubble[hidden] { display: none; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@media (max-width: 900px) { .turo { left: 14px; } .turo-bubble { max-width: 220px; } }
+@media (prefers-reduced-motion: reduce) { .turo-btn, .sh-flame, .t-eyes ellipse, .t-light, .sh-ant-dot, .sh-reactor-in { animation: none; } }
+
+.turo[hidden] { display: none; }
+.sh-star { fill: #fff; opacity: .5; animation: twinkle 3s ease-in-out infinite; }
+.sh-win { fill: #24314f; } .sh-win.on { fill: var(--phosphor); filter: drop-shadow(0 0 2px var(--sodium)); }
+.sh-shuttle { animation: bob 4s ease-in-out infinite; }
+.ship-stat { display: grid; gap: 6px; margin: 10px 0 4px; max-width: 420px; }
+.meter { display: grid; grid-template-columns: 120px 1fr 40px; gap: 10px; align-items: center; font-size: 13px; color: var(--slate); }
+.meter i { height: 6px; border-radius: 3px; background: var(--seam); overflow: hidden; }
+.meter b { display: block; height: 100%; background: var(--sodium); transition: width .6s; }
+.meter em { font: 700 12px var(--ui); font-style: normal; color: var(--frost); text-align: right; }
+@keyframes twinkle { 50% { opacity: .1; } }
+@media (prefers-reduced-motion: reduce) { .sh-star, .sh-shuttle { animation: none; } }
+
+/* ---------- tutor drawer */
+.tutor { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 18; background: var(--hull); border-left: 1px solid var(--sodium); box-shadow: -12px 0 40px rgba(0, 0, 0, .5); display: flex; flex-direction: column; }
+.tutor[hidden] { display: none; }
+.tutor > header { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 18px 8px; }
+.tutor > header b { font: 700 20px var(--ui); color: var(--sodium); display: block; }
+.tutor .rank { font-size: 12px; color: var(--slate); }
+.tutor #tClose { background: none; border: 0; font-size: 26px; line-height: 1; color: var(--slate); }
+.t-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--seam); }
+.t-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; color: var(--slate); }
+.t-tabs button[aria-selected="true"] { color: var(--sodium); border-color: var(--sodium); }
+.t-body { overflow-y: auto; padding: 14px 18px 40px; scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
+.t-body h3 { font: 700 13px var(--ui); color: var(--slate); margin: 18px 0 8px; letter-spacing: .02em; }
+.t-body h3:first-child { margin-top: 4px; color: var(--frost); font-size: 17px; }
+.t-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.t-steps label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.t-steps input { margin-top: 5px; accent-color: var(--sodium); }
+.t-steps input:checked + span { color: var(--slate); text-decoration: line-through; }
+.t-card { border: 1px solid var(--seam); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.t-ex { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.t-ex code { white-space: normal; overflow-wrap: anywhere; }
+.t-ex button, .t-ask button, .t-opt { background: none; border: 1px solid var(--seam); border-radius: 6px; padding: 4px 10px; color: var(--frost); font-size: 13px; white-space: nowrap; }
+.t-ex button:hover, .t-ask button:hover, .t-opt:not(:disabled):hover { border-color: var(--sodium); }
+.t-ask { border-left: 2px solid var(--ice); padding: 2px 0 2px 12px; display: grid; gap: 8px; justify-items: start; }
+.t-ask p { margin: 0; }
+.t-find { width: 100%; background: var(--void); border: 1px solid var(--seam); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; }
+.t-q { display: grid; gap: 8px; margin-top: 14px; }
+.t-qt { font: 700 17px/1.35 var(--ui); margin: 0 0 4px; }
+.t-opt { text-align: left; padding: 10px 12px; white-space: normal; font-size: 14px; }
+.t-opt.right { border-color: #5fd38a; background: rgba(95, 211, 138, .12); }
+.t-opt.wrong { border-color: var(--alarm); background: rgba(255, 84, 112, .12); }
+.t-why { margin: 6px 0; } .t-why.good { color: #8be3ad; } .t-why.bad { color: #ff9aa9; }
+.tutor .go { justify-self: start; background: var(--sodium); color: #0b1220; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 700; }
+@media (max-width: 900px) { .turo { z-index: 15; } }

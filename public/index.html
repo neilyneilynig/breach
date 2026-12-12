@@ -21,6 +21,8 @@
     <div><dt>Streak</dt><dd id="stStreak">0 days</dd></div>
   </dl>
   <div class="bar-actions">
+    <button id="tutorBtn" type="button">Tutor <kbd>L</kbd></button>
+    <button id="shipBtn" type="button">Ship <kbd>S</kbd></button>
     <button id="mapBtn" type="button" hidden>Station map <kbd>M</kbd></button>
     <button id="setBtn" type="button" aria-haspopup="true" aria-expanded="false">Settings</button>
   </div>
@@ -70,6 +72,21 @@
   </div>
 </div>
 
+<div class="overlay" id="shipOverlay" hidden>
+  <div class="ship-stage">
+    <h2>NOVA-9 ship schematic</h2>
+    <p class="muted">Side cutaway of the derelict. Compartments fill amber as you breach them. Click the CTF Bay or the Rings to jump there.</p>
+    <svg id="shipSvg" viewBox="0 0 700 240" role="img" aria-label="NOVA-9 ship cutaway"></svg>
+    <div class="ship-stat" id="shipStat"></div>
+    <p class="tip" id="shipTip">&nbsp;</p>
+    <button type="button" class="ghost" id="shipClose">Back to the terminal <kbd>Esc</kbd></button>
+  </div>
+</div>
+
+<aside class="tutor" id="tutor" aria-label="TURO tutor" hidden></aside>
+
+<div class="turo" id="turo"></div>
+
 <div class="overlay boot" id="boot" hidden>
   <div class="boot-card">
     <h2 id="bootTitle">Bringing NOVA-9 online</h2>
@@ -82,6 +99,7 @@
 <div class="pop" id="settings" hidden>
   <label class="toggle"><input type="checkbox" id="optCrt"> CRT scanlines and glow</label>
   <label class="toggle"><input type="checkbox" id="optSound"> Sound</label>
+  <label class="toggle"><input type="checkbox" id="optTuro"> TURO the tutor bot <kbd>T</kbd></label>
   <hr>
   <button type="button" id="resetBox">Rebuild the box</button>
   <p class="muted small">Regenerates every level and challenge. Flags and passwords stay the same, and open terminals close.</p>

@@ -1,6 +1,11 @@
 import { Terminal } from '/vendor/xterm.mjs';
 import { FitAddon } from '/vendor/addon-fit.mjs';
 import { WebglAddon } from '/vendor/addon-webgl.mjs';
+import { renderShip, shipSummary } from '/ship.js';
+import { initTuro, toolOf } from '/turo.js';
+import { initTutor } from '/tutor.js';
+
+const turo = initTuro(document.getElementById('turo'));
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -16,7 +21,7 @@ let selRing = 0;
 let selChal = null;        // ctf challenge id
 const shells = [];
 let active = null;
-const prefs = Object.assign({ crt: true, sound: true }, JSON.parse(localStorage.getItem('breach.prefs') || '{}'));
+const prefs = Object.assign({ crt: true, sound: true, turo: true }, JSON.parse(localStorage.getItem('breach.prefs') || '{}'));
 
 async function api(path, bodyObj) {
   const r = await fetch(path, bodyObj === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyObj) });
@@ -129,6 +134,7 @@ function renderLevel() {
     $('#level').innerHTML = `${head}${story}<div class="finale"><p>All rings breached. Ring time <strong>${clock(time)}</strong>.</p></div>`;
     return;
   }
+  turo.setTools(L.cmds, `ring${n}`); tutor.refresh();
   const solved = S.rings.solved[n];
   $('#level').innerHTML = `${head}${story}
     <h2>Commands you may need</h2>
@@ -158,6 +164,7 @@ function renderBoard() {
 }
 function renderChallenge() {
   const c = selChal && chalMeta(selChal);
+  if (c) { turo.setTools(c.cmds, c.id); tutor.refresh(); }
   if (!c) { $('#challenge').innerHTML = `<p class="pick-hint muted">Pick a challenge from the board above to see its brief and submit a flag.</p>`; return; }
   const solved = S.ctf.solved[c.id];
   const cat = S.ctf.cats.find((x) => x.id === c.cat);
@@ -260,7 +267,7 @@ document.addEventListener('submit', async (e) => {
   if (data.ok) {
     const wasNew = data.first; S = data.state;
     form.classList.add('granted'); msg.className = 'msg keymsg good';
-    sfxGood(); renderStats();
+    sfxGood(); renderStats(); if (wasNew) { turo.cheer(solvedCount()); tutor.award(isRing ? 15 : 25); }
     if (isRing) {
       const n = selRing;
       msg.textContent = wasNew ? `Access granted. lvl${n + 1} is yours, +${data.points} points.` : `Correct. That is lvl${n + 1}'s password.`;
@@ -274,7 +281,7 @@ document.addEventListener('submit', async (e) => {
   } else {
     form.classList.add('denied'); msg.className = 'msg keymsg bad';
     msg.textContent = status === 403 ? (isRing ? `That is not lvl${selRing + 1}'s password. Check for missing characters.` : 'Wrong flag. Keep at it.') : (data.error || 'Something went wrong.');
-    sfxBad(); input.select();
+    sfxBad(); input.select(); turo.nudge();
   }
 });
 
@@ -285,7 +292,7 @@ document.addEventListener('click', async (e) => {
   b.disabled = true;
   const req = kind === 'ctf' ? ['/api/ctf/hint', { id: selChal, tier: +b.dataset.hint }] : ['/api/hint', { level: selRing, tier: +b.dataset.hint }];
   const { data } = await api(...req);
-  if (data.state) { S = data.state; if (kind === 'ctf') renderChallenge(); else renderLevel(); renderStats(); }
+  if (data.state) { turo.hint(); S = data.state; if (kind === 'ctf') renderChallenge(); else renderLevel(); renderStats(); }
 });
 
 // board clicks
@@ -415,10 +422,13 @@ menu.addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); 
 // ------------------------------------------------------------------ settings
 function applyPrefs() {
   document.body.classList.toggle('crt', prefs.crt);
+  turo.enable(prefs.turo);
+  $('#optTuro').checked = prefs.turo;
   $('#optCrt').checked = prefs.crt; $('#optSound').checked = prefs.sound;
   localStorage.setItem('breach.prefs', JSON.stringify(prefs));
 }
 $('#optCrt').onchange = (e) => { prefs.crt = e.target.checked; applyPrefs(); };
+$('#optTuro').onchange = (e) => { prefs.turo = e.target.checked; applyPrefs(); };
 $('#optSound').onchange = (e) => { prefs.sound = e.target.checked; applyPrefs(); };
 $('#setBtn').addEventListener('click', (e) => { e.stopPropagation(); const pop = $('#settings'); pop.hidden = !pop.hidden; $('#setBtn').setAttribute('aria-expanded', String(!pop.hidden)); });
 $('#resetBox').onclick = async () => {
@@ -443,9 +453,12 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   const typing = e.target.closest?.('input, textarea, .xterm');
-  if (e.key === 'Escape') { if (!$('#mapOverlay').hidden) toggleMap(false); $('#settings').hidden = true; menu.hidden = true; if (e.target.classList?.contains('keyin')) active?.term?.focus(); return; }
+  if (e.key === 'Escape') { if (!$('#mapOverlay').hidden) toggleMap(false); if (!$('#shipOverlay').hidden) toggleShip(false); if (tutor.isOpen()) tutor.close(); $('#settings').hidden = true; menu.hidden = true; if (e.target.classList?.contains('keyin')) active?.term?.focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((e.key === 'm' || e.key === 'M') && wing === 'rings') toggleMap();
+  else if (e.key === 's' || e.key === 'S') toggleShip();
+  else if (e.key === 't' || e.key === 'T') turo.tip();
+  else if (e.key === 'l' || e.key === 'L') tutor.toggle();
   else if (e.key === '1') switchWing('rings');
   else if (e.key === '2') switchWing('ctf');
 });
@@ -455,6 +468,40 @@ $('#miniWrap').onclick = () => toggleMap(true);
 $('#mapClose').onclick = () => toggleMap(false);
 $('#bigMap').addEventListener('click', (e) => { const t = e.target.closest('[data-n]'); if (t && +t.dataset.n <= S.rings.unlocked) { selectRing(+t.dataset.n); toggleMap(false); } });
 $('#bigMap').addEventListener('mouseover', (e) => { const t = e.target.closest('[data-n]'); if (t) $('#mapTip').textContent = +t.dataset.n === LAST() ? 'The vault core' : `Ring ${t.dataset.n}: ${S.rings.names[t.dataset.n]}, ${ringStatus(+t.dataset.n)}`; });
+
+// ------------------------------------------------------------------ tutor drawer
+const tutor = initTutor($('#tutor'), {
+  context: () => {
+    if (!S) return null;
+    if (wing === 'rings') { const L = ringMeta(selRing); return L && { key: `ring${selRing}`, title: `Ring ${selRing}: ${L.name}`, cmds: L.cmds }; }
+    const c = selChal && chalMeta(selChal); return c && { key: c.id, title: c.title, cmds: c.cmds };
+  },
+  pool: () => {
+    const out = new Set();
+    for (const l of S.rings.levels) if (l.n <= S.rings.unlocked) (l.cmds || []).forEach((c) => out.add(toolOf(c)));
+    for (const c of S.ctf.challenges) if (S.ctf.solved[c.id]) (c.cmds || []).forEach((x) => out.add(toolOf(x)));
+    return [...out];
+  },
+  type: (text) => { if (active && !active.dead) { active.send({ t: 'i', d: text }); active.term.focus(); } else toast('Open a terminal first'); },
+  close: () => { tutor.close(); active?.term?.focus(); },
+  onCorrect: (n) => { if (n >= 3 && n % 3 === 0) turo.say(`${n} in a row! Your command-line brain is warming up.`, 'happy', 5000); },
+});
+$('#tutorBtn').onclick = () => tutor.toggle();
+
+// ------------------------------------------------------------------ ship schematic
+function toggleShip(show = $('#shipOverlay').hidden) {
+  $('#shipOverlay').hidden = !show;
+  if (show) { renderShip($('#shipSvg'), S); $('#shipStat').innerHTML = shipSummary(S); $('#shipClose').focus(); } else active?.term?.focus();
+}
+$('#shipBtn').onclick = () => toggleShip(true);
+$('#shipClose').onclick = () => toggleShip(false);
+$('#shipSvg').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-wing]'); if (!p) return;
+  toggleShip(false); switchWing(p.dataset.wing);
+});
+$('#shipSvg').addEventListener('mouseover', (e) => {
+  const p = e.target.closest('.sh-part'); if (p) $('#shipTip').textContent = p.querySelector('title').textContent;
+});
 
 // ------------------------------------------------------------------ boot
 function waitForBox() {

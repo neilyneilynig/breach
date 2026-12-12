@@ -84,9 +84,14 @@ const body = (req) => new Promise((resolve) => {
 
 // Only this page may drive the game: blocks cross-site WebSockets/POSTs and DNS rebinding.
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
-// Browsers always send Origin on WebSockets and POSTs, so a foreign page can't pass;
-// no Origin at all means a non-browser client (curl, tests), which isn't a CSRF vector.
+// BREACH_PUBLIC=1 relaxes the local-origin guard so the app can be served through a
+// trusted tunnel/proxy (the tunnel is then the perimeter). The box has no network and is
+// sandboxed, and nothing here stores credentials, so this is safe for sharing a link.
+const PUBLIC = process.env.BREACH_PUBLIC === '1';
+// Locally: Host must be localhost, and a browser's Origin (always sent on WS/cross-site
+// POSTs) must match. No Origin means a non-browser client (curl, tests), not a CSRF vector.
 const trusted = (req) => {
+  if (PUBLIC) return true;
   if (!HOSTS.has(req.headers.host)) return false;
   const o = req.headers.origin;
   return o === undefined || HOSTS.has(o.replace(/^https?:\/\//, ''));
