@@ -95,9 +95,11 @@ const PUBLIC = process.env.BREACH_PUBLIC === '1';
 // client (curl, tests): allowed when PUBLIC, else pinned to localhost (blocks DNS rebinding).
 const trusted = (req) => {
   const o = req.headers.origin;
-  if (o === undefined) return PUBLIC || HOSTS.has(req.headers.host);
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  return o.replace(/^https?:\/\//, '') === host;
+  if (!PUBLIC && !HOSTS.has(req.headers.host)) return false; // local: pin Host (stops DNS rebinding)
+  if (o === undefined) return true;                          // non-browser client (curl, tests)
+  const host = PUBLIC ? (req.headers['x-forwarded-host'] || req.headers.host) : req.headers.host;
+  let oh; try { oh = new URL(o).host; } catch { return false; }
+  return PUBLIC ? oh === host : HOSTS.has(oh); // public: same-origin behind the tunnel; local: allowlist
 };
 
 const validLevel = (n) => Number.isInteger(n) && n >= 0 && n <= LAST;
