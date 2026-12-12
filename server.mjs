@@ -88,13 +88,16 @@ const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 // trusted tunnel/proxy (the tunnel is then the perimeter). The box has no network and is
 // sandboxed, and nothing here stores credentials, so this is safe for sharing a link.
 const PUBLIC = process.env.BREACH_PUBLIC === '1';
-// Locally: Host must be localhost, and a browser's Origin (always sent on WS/cross-site
-// POSTs) must match. No Origin means a non-browser client (curl, tests), not a CSRF vector.
+// Same-origin is always required when a browser is involved: a browser sends Origin on
+// every WebSocket and cross-site POST, and its host must equal the host the browser used
+// (the forwarded host behind a tunnel). A cross-site page's Origin won't match, so CSWSH
+// and CSRF are blocked in public mode too. A request with no Origin is a non-browser
+// client (curl, tests): allowed when PUBLIC, else pinned to localhost (blocks DNS rebinding).
 const trusted = (req) => {
-  if (PUBLIC) return true;
-  if (!HOSTS.has(req.headers.host)) return false;
   const o = req.headers.origin;
-  return o === undefined || HOSTS.has(o.replace(/^https?:\/\//, ''));
+  if (o === undefined) return PUBLIC || HOSTS.has(req.headers.host);
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  return o.replace(/^https?:\/\//, '') === host;
 };
 
 const validLevel = (n) => Number.isInteger(n) && n >= 0 && n <= LAST;
